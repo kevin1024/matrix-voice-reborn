@@ -23,4 +23,4 @@ The [FIR table](firmware/esphome/components/matrixio/microphone_fir.h) credits [
 
 The [Pi programmer](programmer) uses GPIO assignments and USER1 framing documented by [MATRIX xc3sprog f4bebd0](https://github.com/matrix-io/xc3sprog/tree/f4bebd014da3e7e8f6b04dbe41de089b256a9a1b) (iomatrixvoice.cpp, iowiringpi.cpp and progalgspiflash.cpp). No xc3sprog binary or MATRIX bridge is bundled.
 
-This project distributes source. Xilinx tools, vendor bridge, programming images and device dumps are excluded. Review artifact permissions and corresponding source requirements separately before distributing binaries.
+The public distribution plan covers source only. Private CI packages contain project builds for bench validation. Xilinx tools, vendor bridge, vendor programming images and device dumps are excluded. Review artifact permissions and corresponding source requirements separately before distributing binaries.

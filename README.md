@@ -2,7 +2,7 @@
 
 Experimental eight-channel beamforming for the **MATRIX Voice ESP32** with a Spartan-6 XC6SLX9. The FPGA steers and sums the microphone channels. The ESP32 estimates sound direction, sends steering commands and checks the returned audio against a software reference. Home Assistant receives a mono microphone stream through ESPHome.
 
-This is an independent development project. The repository contains source, simulations and a bench configuration. The experimental Pi 4B programmer [restored stock and reinstalled the custom image](docs/validation.md#physical-fpga-round-trip) on one spare board. **Source only.** The programmer accepts a single previously validated flash payload and an external bridge. Neither is included. Rebuilding the RTL can produce a different payload that the programmer will reject.
+This is an independent development project. The repository contains source, simulations and a bench configuration. The experimental Pi 4B programmer [restored stock and reinstalled the custom image](docs/validation.md#physical-fpga-round-trip) on one spare board. **Source only.** The programmer accepts a single previously validated flash payload and an external bridge. Neither is included in the source tree. Rebuilding the RTL can produce a different payload that the programmer will reject.
 
 ## How audio reaches Assist
 
@@ -49,6 +49,7 @@ The first Make target checks the fixed-point datapath, the original floating-poi
 | Understand the fractional delay and sum | [Beamformer RTL](beamformer.v) |
 | Inspect the SPI registers, timing and simulation model | [FPGA integration](full/README.md) |
 | Compile a generic Assist microphone | [ESPHome example](firmware/README.md) |
+| Inspect private build artifacts | [Binary workflows](docs/binaries.md) |
 | Back up, install or recover the FPGA | [Pi programmer](programmer/README.md) |
 | Evaluate the evidence and limitations | [Bench results](docs/validation.md) |
 | Check imports and distribution status | [Source provenance](NOTICE.md) |

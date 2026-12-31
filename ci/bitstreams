@@ -1,0 +1,32 @@
+#!/usr/bin/env bash
+# Licensed environment supplied by the operator. Never load a device here.
+set -euo pipefail
+out=${1:?absolute output directory required}
+root=$PWD
+runner=${ISE_RUN:-"$root/ise/run"}
+work=$(full/prepare adaptive)
+echo "Building in $work"
+cd "$work"
+"$runner" bash -ec '
+exec >flow.log 2>&1
+xst -ifn system.xst -ofn system.syr
+ngdbuild -p xc6slx9-2-ftg256 -uc voice.ucf system.ngc system.ngd
+map -w -p xc6slx9-2-ftg256 -ol high -t 3 -o mapped.ncd system.ngd system.pcf
+par -w -ol high mapped.ncd routed.ncd system.pcf
+trce -v 10 -o timing.twr routed.ncd system.pcf
+grep -q "All constraints were met" timing.twr
+grep -Eq "^Timing errors: 0 +Score: 0 " timing.twr
+grep -Eq "^\\| TS_dcm_clkfx +\\| +6\\.667ns\\|" timing.twr
+bitgen -g StartUpClk:JtagClk -g UnusedPin:Pullnone routed.ncd voice-sram.bit system.pcf
+bitgen -g StartUpClk:CClk -g UnusedPin:Pullnone routed.ncd voice-flash.bit system.pcf
+'
+grep -E '^\| TS_dcm_clkfx |^Timing errors:|All constraints were met' timing.twr | tee "$out/timing.txt"
+for mode in sram flash; do
+    grep -q 'Bitstream generation is complete' "voice-$mode.bgn"
+    grep 'DRC detected 0 errors' "voice-$mode.bgn" >> "$out/timing.txt"
+    cp "voice-$mode.bit" "$out/"
+done
+head -1 voice-flash.bgn > "$out/TOOLCHAIN"
+# Keep unknown implementations out of the downloadable flash package.
+python3 "$root/programmer/voice.py" inspect voice-flash.bit
+echo 'Experimental XC6SLX9. SRAM uses JtagClk. Flash uses CClk. Check the RAM initialization warning and read programmer/README.md before use. No bridge or stock image is included.' > "$out/README.txt"
