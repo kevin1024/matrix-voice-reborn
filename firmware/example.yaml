@@ -2,7 +2,7 @@
 esphome:
   name: matrix-voice-bench
   friendly_name: MATRIX Voice Bench
-  compile_process_limit: 6
+  compile_process_limit: 2
 
 esp32:
   board: esp32dev
