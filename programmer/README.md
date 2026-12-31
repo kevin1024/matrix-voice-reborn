@@ -1,6 +1,6 @@
 # MATRIX Voice ESP32 FPGA programmer
 
-Experimental, for a dedicated Raspberry Pi 4B and a matching stock board only. The lab procedure installed the custom image on one spare. The packaged CLI and stock recovery have **only been tested offline**. Validate on a spare before considering production use. A power loss can leave the FPGA unable to boot.
+Experimental, for a dedicated Raspberry Pi 4B and a matching stock board only. The packaged CLI [restored stock and reinstalled the approved custom image](../docs/validation.md#physical-fpga-round-trip) on one spare using an imported backup. Automatic rollback after a failed write has only been tested in simulation. Validate on a spare before considering production use. A power loss can leave the FPGA unable to boot.
 
 ## Test without hardware
 

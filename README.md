@@ -2,7 +2,7 @@
 
 Experimental eight-channel beamforming for the **MATRIX Voice ESP32** with a Spartan-6 XC6SLX9. The FPGA steers and sums the microphone channels. The ESP32 estimates sound direction, sends steering commands and checks the returned audio against a software reference. Home Assistant receives a mono microphone stream through ESPHome.
 
-This is an independent development project. The repository contains source, simulations and a bench configuration. It includes an experimental Pi 4B programmer. Supply your own verified images.
+This is an independent development project. The repository contains source, simulations and a bench configuration. The experimental Pi 4B programmer [restored stock and reinstalled the custom image](docs/validation.md#physical-fpga-round-trip) on one spare board. Supply your own verified images.
 
 ## Start with the simulator
 
@@ -33,7 +33,7 @@ For full implementation, supply a licensed ISE 14.7 environment and source its s
 - Test the generic example on a second board and verify the pinout and board revision.
 - Validate the interrupt scheduling change under sustained Assist traffic and playback.
 - Compare recognition at fixed distance and noise levels, with software and hardware steering.
-- Exercise the packaged programmer and verify physical restoration on a spare.
+- Verify the packaged backup command and cold boot on a spare.
 - Review upstream notices, new-code licensing and redistribution of any proposed artifacts.
 
 Keep credentials, recordings, raw serial logs, device dumps and proprietary tools out of commits and issue reports. Report test conditions and aggregate counters instead.
