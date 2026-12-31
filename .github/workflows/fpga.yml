@@ -44,7 +44,7 @@ jobs:
         if: inputs.preflight == false
         run: |
           mkdir -p "$RUNNER_TEMP"/{Xilinx,ise-home/.Xilinx}
-          docker run --rm --network none -v "$RUNNER_TEMP/installer:/work" \
+          docker run --rm --network none -e TERM=xterm -v "$RUNNER_TEMP/installer:/work" \
             -v "$RUNNER_TEMP/Xilinx:/opt/Xilinx" -v "$RUNNER_TEMP/ise-home:/root" \
             -v "$PWD/ci:/scripts:ro" -w /work ise-deps python3 /scripts/install-ise.py
           sudo rm -rf "$RUNNER_TEMP/installer"

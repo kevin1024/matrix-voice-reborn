@@ -14,6 +14,8 @@ application=Install Cable Drivers::0
 """)
 child = pexpect.spawn("./bin/lin64/batchxsetup", ["--batch", "webpack.txt"],
                       encoding="utf-8", codec_errors="replace", timeout=900)
+# The installer paginates thousands of lines. Only send after a matched prompt.
+child.delaybeforesend = 0.001
 prompts = 0
 while True:
     choice = child.expect([r"Press Enter key to continue [^:]*:",
