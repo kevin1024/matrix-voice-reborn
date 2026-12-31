@@ -1,0 +1,57 @@
+#!/usr/bin/env bash
+# Build from a clean checkout. Only the selected output directory is archived.
+set -euo pipefail
+cd "$(dirname "$0")/.."
+kind=${1:?choose esp32, pi or fpga}
+case "$kind" in esp32|pi|fpga) ;; *) exit 2 ;; esac
+mkdir -p build
+out="$PWD/build/package-$kind"
+mkdir "$out"
+git rev-parse HEAD > "$out/COMMIT"
+case "$kind" in
+esp32)
+    esphome version | tee "$out/TOOLCHAIN"
+    grep -qw 2026.9.1 "$out/TOOLCHAIN"
+    export ESPHOME_DATA_DIR="$PWD/build/ci-esphome"
+    mkdir "$ESPHOME_DATA_DIR"
+    firmware/verify-build
+    src="$ESPHOME_DATA_DIR/build/matrix-voice-bench/build"
+    for variant in factory ota; do
+        test -s "$src/firmware.$variant.bin"
+        cp "$src/firmware.$variant.bin" "$out/bench-test-only.$variant.bin"
+    done
+    echo 'Build verification only. Disposable network and API credentials. Do not flash. Compile your own configuration using firmware/README.md.' > "$out/README.txt"
+    ;;
+pi)
+    make programmer-test
+    cc=aarch64-linux-gnu-gcc
+    "$cc" --version > "$out/TOOLCHAIN"
+    mkdir -p "$out"/{programmer,build/programmer}
+    cp programmer/{voice.py,README.md} "$out/programmer/"
+    for name in flash boot version; do
+        dest="$out/build/programmer/$name"
+        "$cc" -Wall -Wextra -Werror -O2 -static "programmer/$name.c" -o "$dest"
+        file "$dest" | grep -E 'ARM aarch64.*statically linked'
+    done
+    python3 "$out/programmer/voice.py" --help
+    # Run the ARM build of the same update loop with file-backed NOR.
+    "$cc" -O2 -static -DSIM programmer/flash.c -o build/sim-arm64
+    sim=$(mktemp -d "$PWD/build/arm-test.XXXXXX")
+    ( cd "$sim"
+      truncate -s 8388608 stock.bin
+      cp stock.bin sim.bin
+      cp stock.bin target.bin
+      printf X | dd of=target.bin conv=notrunc status=none
+      qemu-aarch64 ../sim-arm64 install --write
+      cmp sim.bin target.bin
+      qemu-aarch64 ../sim-arm64 restore --write
+      cmp sim.bin stock.bin )
+    ;;
+fpga)
+    ci/bitstreams "$out"
+    ;;
+esac
+cp LICENSE NOTICE.md "$out/"
+git archive --format=tar.gz --prefix=source/ -o "$out/source.tar.gz" HEAD
+( cd "$out"; find . -type f ! -name SHA256SUMS -print0 | LC_ALL=C sort -z | xargs -0 sha256sum > SHA256SUMS; sha256sum -c SHA256SUMS )
+tar -C build -czf "build/$kind.tar.gz" "package-$kind"
