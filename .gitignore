@@ -20,3 +20,4 @@ secrets*.yml
 *.tar*
 *.vcd
 *.ncd
+**/manifest.json

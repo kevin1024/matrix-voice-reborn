@@ -2,7 +2,7 @@
 
 Experimental eight-channel beamforming for the **MATRIX Voice ESP32** with a Spartan-6 XC6SLX9. The FPGA steers and sums the microphone channels. The ESP32 estimates sound direction, sends steering commands and checks the returned audio against a software reference. Home Assistant receives a mono microphone stream through ESPHome.
 
-This is an independent development project. The repository contains source, simulations and a bench configuration. It does not contain ready-to-flash images or a board installer.
+This is an independent development project. The repository contains source, simulations and a bench configuration. It includes an experimental Pi 4B programmer. Supply your own verified images.
 
 ## Start with the simulator
 
@@ -22,6 +22,7 @@ The first command checks the fixed-point datapath, the original floating-point i
 | Understand the fractional delay and sum | [Beamformer RTL](beamformer.v) |
 | Inspect the SPI registers, timing and simulation model | [FPGA integration](full/README.md) |
 | Compile a generic Assist microphone | [ESPHome example](firmware/README.md) |
+| Back up, install or recover the FPGA | [Pi programmer](programmer/README.md) |
 | Evaluate the evidence and limitations | [Bench results](docs/validation.md) |
 | Check imports and distribution status | [Source provenance](NOTICE.md) |
 
@@ -32,7 +33,7 @@ For full implementation, supply a licensed ISE 14.7 environment and source its s
 - Test the generic example on a second board and verify the pinout and board revision.
 - Validate the interrupt scheduling change under sustained Assist traffic and playback.
 - Compare recognition at fixed distance and noise levels, with software and hardware steering.
-- Document a board-specific backup and recovery procedure and verify physical restoration.
+- Exercise the packaged programmer and verify physical restoration on a spare.
 - Review upstream notices, new-code licensing and redistribution of any proposed artifacts.
 
 Keep credentials, recordings, raw serial logs, device dumps and proprietary tools out of commits and issue reports. Report test conditions and aggregate counters instead.

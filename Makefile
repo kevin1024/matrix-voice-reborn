@@ -118,3 +118,12 @@ startup-test: | build
 .PHONY: tuning-test
 tuning-test: | build
 	python3 full/tuning_test.py
+
+.PHONY: programmer programmer-test
+programmer: build/programmer/flash build/programmer/version build/programmer/boot
+build/programmer/%: programmer/%.c
+	mkdir -p build/programmer
+	$(CC) $(CFLAGS) -Wall -Wextra -Werror -O2 $< -o $@
+programmer-test: programmer
+	$(CC) -Wall -Wextra -Werror -O2 -DSIM programmer/flash.c -o build/programmer/sim
+	python3 -m unittest discover -s programmer -v
