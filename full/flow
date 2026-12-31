@@ -1,0 +1,14 @@
+#!/usr/bin/env bash
+set -eu
+lab=$(cd "$(dirname "$0")/.." && pwd)
+out=$("$lab/full/prepare" "${1:-}")
+echo "$out"
+cd "$out"
+"$lab/ise/run" bash -ec '
+exec >flow.log 2>&1
+xst -ifn system.xst -ofn system.syr
+ngdbuild -p xc6slx9-2-ftg256 -uc voice.ucf system.ngc system.ngd
+map -w -p xc6slx9-2-ftg256 -ol high -o mapped.ncd system.ngd system.pcf
+par -w -ol high mapped.ncd routed.ncd system.pcf
+trce -v 10 -o timing.twr routed.ncd system.pcf
+grep -q "All constraints were met" timing.twr'

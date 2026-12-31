@@ -1,0 +1,17 @@
+#!/usr/bin/env bash
+# Reuse a translated design and change only the placement cost table.
+set -eu
+lab=$(cd "$(dirname "$0")/.." && pwd)
+src=$(realpath "$1")
+seed=${2:?provide a numeric placement cost table}
+[[ $seed =~ ^[0-9]+$ ]]
+out=$(mktemp -d "$src/route-$seed.XXXXXX")
+echo "$out"
+cp "$src/system.ngd" "$out/"
+cd "$out"
+"$lab/ise/run" bash -ec '
+exec >flow.log 2>&1
+map -w -p xc6slx9-2-ftg256 -ol high -t "$1" -o mapped.ncd system.ngd system.pcf
+par -w -ol high mapped.ncd routed.ncd system.pcf
+trce -v 10 -o timing.twr routed.ncd system.pcf
+grep -q "All constraints were met" timing.twr' bash "$seed"

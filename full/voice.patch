@@ -1,0 +1,205 @@
+--- a/system.v
++++ b/system.v
+@@ -191,6 +191,18 @@
+ // Wishbone Interconnect
+ //---------------------------------------------------------------------------
+ 
++  wire [14:0] bf_addr;
++  wire [15:0] bf_rdata, bf_wdata, tap_data;
++  wire [11:0] tap_addr;
++  wire bf_stb, bf_cyc, bf_we, bf_ack, tap_write;
++
++  wb_beam beam0 (
++    .clk(clk), .reset(resetn),
++    .tap_write(tap_write), .tap_data(tap_data), .tap_addr(tap_addr),
++    .stb(bf_stb), .cyc(bf_cyc), .we(bf_we), .addr(bf_addr[11:0]),
++    .wdata(bf_wdata), .rdata(bf_rdata), .ack(bf_ack)
++  );
++
+   conbus #(
+     .ADDR_WIDTH(ADDR_WIDTH),
+     .DATA_WIDTH(DATA_WIDTH),
+@@ -199,6 +211,7 @@
+     .s1_addr   (3'b010    ), // mic_array     010 0000 0000 0000 0x2000
+     .s2_addr   (3'b011    ), // everloop0     011 0000 0000 0000 0x3000
+     .s3_addr   (3'b110    ), // dac0          110 0000 0000 0000 0x6000
++    .s5_addr   (3'b101    ), // beamformer 0x5000
+     .s4_addr   (3'b100    )  // gpio0         100 0000 0000 0000 0x4000
+   ) conbus0 (
+     .sys_clk (clk            ),
+@@ -272,7 +285,9 @@
+     .s4_we_o (gpio0_we       ),
+     .s4_cyc_o(gpio0_cyc      ),
+     .s4_stb_o(gpio0_stb      ),
+-    .s4_ack_i(gpio0_ack      )
++    .s4_ack_i(gpio0_ack      ),
++    .s5_dat_i(bf_rdata), .s5_dat_o(bf_wdata), .s5_adr_o(bf_addr),
++    .s5_we_o(bf_we), .s5_cyc_o(bf_cyc), .s5_stb_o(bf_stb), .s5_ack_i(bf_ack)
+   );
+ 
+ //---------------------------------------------------------------------------
+@@ -380,6 +395,7 @@
+     .PDM_RATIO       (PDM_RATIO       ),
+     .PDM_READING_TIME(PDM_READING_TIME)
+   ) mic_array0 (
++    .tap_write(tap_write), .tap_data(tap_data), .tap_addr(tap_addr),
+     .clk        (clk            ),
+     .resetn     (resetn         ),
+     // MIC_Interface
+--- a/rtl/wb_conbus/conbus.v
++++ b/rtl/wb_conbus/conbus.v
+@@ -34,7 +34,8 @@
+ 	parameter s1_addr    = 4'h1       ,
+ 	parameter s2_addr    = 4'h2       ,
+ 	parameter s3_addr    = 4'h3       ,
+-	parameter s4_addr    = 4'h4
++	parameter s4_addr    = 4'h4,
++	parameter s5_addr    = 4'h5
+ ) (
+ 	input                   sys_clk ,
+ 	input                   sys_rst ,
+@@ -107,7 +108,18 @@
+ 	output                  s4_we_o ,
+ 	output                  s4_cyc_o,
+ 	output                  s4_stb_o,
+-	input                   s4_ack_i
++	input                   s4_ack_i,
++	// Slave 5 Interface
++	input  [DATA_WIDTH-1:0] s5_dat_i,
++	output [DATA_WIDTH-1:0] s5_dat_o,
++	output [ADDR_WIDTH-1:0] s5_adr_o,
++	output [           2:0] s5_cti_o,
++	output [           1:0] s5_sel_o,
++	output                  s5_we_o ,
++	output                  s5_cyc_o,
++	output                  s5_stb_o,
++	input                   s5_ack_i
++
+ );
+ 
+ // address + CTI + data + byte select
+@@ -129,7 +141,7 @@
+ 	assign m1_dat_o = i_dat_s;
+ 	assign m1_ack_o = i_bus_ack & gnt[1];
+ 
+-	assign i_bus_ack = s0_ack_i | s1_ack_i | s2_ack_i | s3_ack_i | s4_ack_i;
++	assign i_bus_ack = s0_ack_i | s1_ack_i | s2_ack_i | s3_ack_i | s4_ack_i | s5_ack_i;
+ 
+ // slave 0
+ 	assign {s0_adr_o, s0_cti_o, s0_sel_o, s0_dat_o, s0_we_o, s0_cyc_o} = i_bus_m[`mbusw_ls -1:1];
+@@ -151,6 +163,10 @@
+ 	assign {s4_adr_o, s4_cti_o, s4_sel_o, s4_dat_o, s4_we_o, s4_cyc_o} = i_bus_m[`mbusw_ls -1:1];
+ 	assign s4_stb_o = i_bus_m[1] & i_bus_m[0] & slave_sel[4];
+ 
++	// slave 5
++	assign {s5_adr_o, s5_cti_o, s5_sel_o, s5_dat_o, s5_we_o, s5_cyc_o} = i_bus_m[`mbusw_ls -1:1];
++	assign s5_stb_o = i_bus_m[1] & i_bus_m[0] & slave_sel[5];
++
+ 	assign i_bus_m =
+ 		({`mbusw_ls{gnt[0]}} & {m0_adr_i, m0_cti_i, m0_sel_i, m0_dat_i, m0_we_i, m0_cyc_i, m0_stb_i})
+ 		|({`mbusw_ls{gnt[1]}} & {m1_adr_i, m1_cti_i, m1_sel_i, m1_dat_i, m1_we_i, m1_cyc_i, m1_stb_i});
+@@ -160,7 +176,8 @@
+ 		|({16{slave_sel[1]}} & s1_dat_i)
+ 		|({16{slave_sel[2]}} & s2_dat_i)
+ 		|({16{slave_sel[3]}} & s3_dat_i)
+-		|({16{slave_sel[4]}} & s4_dat_i);
++		|({16{slave_sel[4]}} & s4_dat_i)
++		|({16{slave_sel[5]}} & s5_dat_i);
+ 
+ 	wire [1:0] req = {m1_cyc_i, m0_cyc_i};
+ 
+@@ -179,4 +196,5 @@
+ 	assign slave_sel[3] = (i_bus_m[`mbusw_ls-1 : `mbusw_ls-s_addr_w] == s3_addr);
+ 	assign slave_sel[4] = (i_bus_m[`mbusw_ls-1 : `mbusw_ls-s_addr_w] == s4_addr);
+ 
++	assign slave_sel[5] = (a == s5_addr);
+ endmodule
+--- a/rtl/wb_mic_array/mic_array.v
++++ b/rtl/wb_mic_array/mic_array.v
+@@ -36,6 +36,9 @@
+   parameter CHANNELS          = 8          ,
+   parameter CHANNELS_WIDTH    = $clog2(CHANNELS)
+ ) (
++  output tap_write,
++  output [15:0] tap_data,
++  output [11:0] tap_addr,
+   input                             clk            ,
+   input                             resetn         ,
+   input         [     CHANNELS-1:0] pdm_data       ,
+@@ -135,6 +138,10 @@
+     end
+   end
+ 
++  assign tap_write = write_data;
++  assign tap_data = data_out_p;
++  assign tap_addr = wr_addr[11:0];
++
+   assign buffer_selector = wr_addr[ADDR_WIDTH_BUFFER-1];
+ 
+   /* positive overflow detection */
+--- a/rtl/wb_mic_array/wb_mic_array.v
++++ b/rtl/wb_mic_array/wb_mic_array.v
+@@ -42,6 +42,9 @@
+   parameter                  FIR_TAP_WIDTH    = 16         ,
+   parameter                  FIR_TAP_ADDR     = $clog2(FIR_TAP)
+ ) (
++  output tap_write,
++  output [15:0] tap_data,
++  output [11:0] tap_addr,
+   input                       clk        ,
+   input                       resetn     ,
+   // MIC_Interface
+@@ -82,6 +85,7 @@
+     .FIR_TAP         (FIR_TAP         ),
+     .FIR_TAP_ADDR    (FIR_TAP_ADDR    )
+   ) mic_array0 (
++    .tap_write(tap_write), .tap_data(tap_data), .tap_addr(tap_addr),
+     .clk            (clk        ),
+     .resetn         (resetn     ),
+     // MIC_Interface
+--- a/rtl/wb_mic_array/fir.v
++++ b/rtl/wb_mic_array/fir.v
+@@ -124,8 +124,29 @@
+     end
+   end
+ 
+-  wire signed [(FIR_TAP_WIDTH+DATA_WIDTH)-1:0] factor_wire;
+-  assign factor_wire = data_reg_a * data_reg_b;
++  // Register both RAM outputs and the full DSP product. Preserve the
++  // original truncation and accumulator, with three matching control stages.
++  reg signed [FIR_TAP_WIDTH-1:0] coeff_q, coeff_dsp;
++  reg signed [DATA_WIDTH-1:0] sample_q, sample_dsp;
++  reg signed [(FIR_TAP_WIDTH+DATA_WIDTH)-1:0] factor_wire;
++  reg [2:0] clear_pipe, write_pipe;
++  always @(posedge clk) begin
++    coeff_q <= data_reg_a;
++    sample_q <= data_reg_b;
++    // The first stage can be absorbed by BRAM. Feed registered DSP inputs too.
++    coeff_dsp <= coeff_q;
++    sample_dsp <= sample_q;
++    factor_wire <= coeff_dsp * sample_dsp;
++  end
++  always @(posedge clk or posedge resetn) begin
++    if(resetn) begin
++      clear_pipe <= 0;
++      write_pipe <= 0;
++    end else begin
++      clear_pipe <= {clear_pipe[1:0],reset_tap_p1};
++      write_pipe <= {write_pipe[1:0],write_data_p1};
++    end
++  end
+ 
+   reg signed [DATA_WIDTH-1:0] data_reg_c;
+ 
+@@ -136,9 +157,9 @@
+       reset_tap_p2  <= 0;
+       write_data_p2 <= 0;
+     end else begin
+-      write_data_p2 <= write_data_p1;
++      write_data_p2 <= write_pipe[2];
+       data_reg_c    <= {factor_wire[(FIR_TAP_WIDTH+DATA_WIDTH)-1],factor_wire[(FIR_TAP_WIDTH+DATA_WIDTH)-3:FIR_TAP_WIDTH-1]};
+-      reset_tap_p2  <= reset_tap_p1;
++      reset_tap_p2  <= clear_pipe[2];
+     end
+   end
+ 

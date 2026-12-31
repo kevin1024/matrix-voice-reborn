@@ -1,0 +1,35 @@
+#!/usr/bin/env bash
+set -eu
+lab=$(cd "$(dirname "$0")/.." && pwd)
+src="${SRC:-$lab/third_party}/matrix-fpga/voice_core"
+mkdir -p "$lab/build"
+out=$(mktemp -d "$lab/build/voice.XXXXXX")
+cd "$out"
+echo "$out"
+cp -r "$src"/{system.v,voice_dcm.v,voice.ucf,rtl} .
+cp "$src/../LICENSE" LICENSE
+if [[ ${1:-} != baseline ]]; then
+    patch -s -p1 < "$lab/full/voice.patch"
+    cp "$lab/beamformer.v" "$lab/full/wb_beam.v" .
+    if [[ ${1:-} == dual || ${1:-} == adaptive ]]; then
+        sed -i '1i`define DUAL_BEAM' wb_beam.v
+        cat "$lab/full/beam_mix.v" >> wb_beam.v
+        if [[ ${1:-} == adaptive ]]; then
+            python3 "$lab/full/startup.py"
+            sed -i '1i`define ADAPTIVE_BEAM' wb_beam.v
+            cat "$lab/full/adaptive_mix.v" >> wb_beam.v
+        fi
+    fi
+fi
+find . -name '*.v' | LC_ALL=C sort | sed 's|^./|verilog work |' > system.prj
+cat > system.xst <<'XST'
+run
+-ifn system.prj
+-ifmt mixed
+-top system
+-ofn system
+-ofmt NGC
+-p xc6slx9-2-ftg256
+-opt_mode Speed
+-opt_level 2
+XST

@@ -1,0 +1,11 @@
+#!/usr/bin/env bash
+set -euo pipefail
+umask 077
+cd "$(dirname "$0")/.."
+mkdir -p build
+d=$(mktemp -d "$PWD/build/example.XXXXXX")
+cp -r firmware/{esphome,example.yaml} "$d/"
+cd "$d"
+trap 'rm -f secrets.yaml' EXIT
+printf 'wifi_ssid: offline-test\nwifi_password: offline-test\napi_key: "%s"\n' "$(openssl rand -base64 32)" >secrets.yaml
+esphome compile example.yaml "$@"

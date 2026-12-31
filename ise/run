@@ -1,0 +1,5 @@
+#!/usr/bin/env bash
+# Run only after sourcing the local ISE 14.7 environment.
+set -eu
+command -v map >/dev/null || { echo "Source the ISE settings64.sh first." >&2; exit 1; }
+exec "$@"

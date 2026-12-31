@@ -1,0 +1,9 @@
+{
+    "name": "matrixio",
+    "version": "0.3.0",
+    "esphome": {
+        "min" : "2026.9.1",
+        "max" : "2026.9.1"
+    },
+    "url-git" : "https://github.com/gnumpi/esphome_matrixio"
+}

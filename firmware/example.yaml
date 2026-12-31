@@ -1,0 +1,89 @@
+# Bench example for MATRIX Voice ESP32. Create secrets.yaml locally.
+esphome:
+  name: matrix-voice-bench
+  friendly_name: MATRIX Voice Bench
+  compile_process_limit: 6
+
+esp32:
+  board: esp32dev
+  framework:
+    type: esp-idf
+
+external_components:
+  - source:
+      type: local
+      path: esphome/components
+
+wifi:
+  ssid: !secret wifi_ssid
+  password: !secret wifi_password
+  power_save_mode: none
+
+logger:
+
+api:
+  encryption:
+    key: !secret api_key
+
+spi:
+  clk_pin: GPIO32
+  mosi_pin: GPIO33
+  miso_pin: GPIO21
+
+matrixio:
+  id: matrixio_dev
+  cs_pin: GPIO23
+
+light:
+  - platform: matrixio
+    id: ring
+    internal: true
+
+microphone:
+  - platform: matrixio
+    id: array_mic
+    direction:
+      always_on: true
+      beam_light: ring
+      angle:
+        name: Sound direction
+      confidence:
+        name: Direction confidence
+      active:
+        name: Sound detected
+
+voice_assistant:
+  id: assistant
+  microphone: array_mic
+  use_wake_word: false
+
+button:
+  - platform: template
+    name: Start listening
+    on_press:
+      - voice_assistant.start:
+
+switch:
+  - platform: template
+    name: Beamforming
+    optimistic: true
+    restore_mode: RESTORE_DEFAULT_ON
+    on_turn_on:
+      - lambda: id(array_mic).set_beamforming(true);
+    on_turn_off:
+      - lambda: id(array_mic).set_beamforming(false);
+  - platform: template
+    name: Prefer FPGA beamforming
+    optimistic: true
+    restore_mode: RESTORE_DEFAULT_OFF
+    on_turn_on:
+      - lambda: id(array_mic).set_prefer_fpga(true);
+    on_turn_off:
+      - lambda: id(array_mic).set_prefer_fpga(false);
+
+binary_sensor:
+  - platform: template
+    name: FPGA beamforming active
+    lambda: return id(array_mic).fpga_active();
+    filters:
+      - delayed_off: 100ms
