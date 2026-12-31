@@ -1,8 +1,21 @@
 # MATRIX Voice Reborn
 
+[![Simulation](https://github.com/kevin1024/matrix-voice-reborn/actions/workflows/simulation.yml/badge.svg?branch=main)](https://github.com/kevin1024/matrix-voice-reborn/actions/workflows/simulation.yml)
+[![Bench builds](https://github.com/kevin1024/matrix-voice-reborn/actions/workflows/binaries.yml/badge.svg?branch=main)](https://github.com/kevin1024/matrix-voice-reborn/actions/workflows/binaries.yml)
+
 Experimental eight-channel beamforming for the **MATRIX Voice ESP32** with a Spartan-6 XC6SLX9. The FPGA steers and sums the microphone channels. The ESP32 estimates sound direction, sends steering commands and checks the returned audio against a software reference. Home Assistant receives a mono microphone stream through ESPHome.
 
-This is an independent development project. The repository contains source, simulations and a bench configuration. The experimental Pi 4B programmer [restored stock and reinstalled the custom image](docs/validation.md#physical-fpga-round-trip) on one spare board. **Source only.** The programmer accepts a single previously validated flash payload and an external bridge. Neither is included in the source tree. Rebuilding the RTL can produce a different payload that the programmer will reject.
+## Try the alpha
+
+[Download v0.1.0-alpha](https://github.com/kevin1024/matrix-voice-reborn/releases/tag/v0.1.0-alpha) · [Installation and recovery](programmer/README.md) · [Hardware test results](docs/validation.md#physical-fpga-round-trip)
+
+This independent project is experimental. We restored stock and reinstalled the custom FPGA image on **one spare board**. Use a dedicated Raspberry Pi 4B with 64-bit Linux and keep a verified stock backup before writing.
+
+1. Download the six release assets into an empty directory and run `sha256sum -c SHA256SUMS`. Read `INSTALL.md` before connecting hardware. Obtain the separate MATRIX JTAG bridge listed there.
+2. Use `voice-flash.bit` for persistent installation. **Never flash** `voice-sram.bit`. It uses the JTAG startup clock. The programmer accepts only the tested flash payload.
+3. Build the [ESPHome example](firmware/README.md) with your own credentials. The FPGA image alone does not enable beamforming in ESPHome.
+
+To explore the design without hardware, [run the simulator](#start-with-the-simulator). Recognition improvements have yet to be measured under controlled conditions.
 
 ## How audio reaches Assist
 
@@ -49,7 +62,7 @@ The first Make target checks the fixed-point datapath, the original floating-poi
 | Understand the fractional delay and sum | [Beamformer RTL](beamformer.v) |
 | Inspect the SPI registers, timing and simulation model | [FPGA integration](full/README.md) |
 | Compile a generic Assist microphone | [ESPHome example](firmware/README.md) |
-| Inspect private build artifacts | [Binary workflows](docs/binaries.md) |
+| Inspect build artifacts | [Binary workflows](docs/binaries.md) |
 | Back up, install or recover the FPGA | [Pi programmer](programmer/README.md) |
 | Evaluate the evidence and limitations | [Bench results](docs/validation.md) |
 | Check imports and distribution status | [Source provenance](NOTICE.md) |
@@ -72,7 +85,6 @@ For full implementation, supply a licensed ISE 14.7 environment and source its s
 - Validate the interrupt scheduling change under sustained Assist traffic and playback.
 - Compare recognition at fixed distance and noise levels, with software and hardware steering.
 - Verify the packaged backup command and cold boot on a spare.
-- Review redistribution permissions before offering binary artifacts.
 
 ## License and participation
 

@@ -1,4 +1,4 @@
-name: Private release
+name: Release
 on:
   push:
     tags: ['v*.*.*']
@@ -7,7 +7,7 @@ permissions:
 concurrency: release-${{ github.ref }}
 jobs:
   validate:
-    if: github.event.repository.private && github.event.created && !github.event.deleted
+    if: github.repository == 'kevin1024/matrix-voice-reborn' && github.event.created && !github.event.deleted
     runs-on: ubuntu-24.04
     timeout-minutes: 15
     steps:
@@ -34,10 +34,6 @@ jobs:
     with:
       reviewed_sha: ${{ github.sha }}
       accepted: true
-    secrets:
-      ISE_CACHE_KEY: ${{ secrets.ISE_CACHE_KEY }}
-      ISE_WEBPACK_LICENSE: ${{ secrets.ISE_WEBPACK_LICENSE }}
-      ISE_AMD_URL: ${{ secrets.ISE_AMD_URL }}
   assemble:
     needs: fpga
     runs-on: ubuntu-24.04
@@ -57,6 +53,7 @@ jobs:
           if-no-files-found: error
           retention-days: 3
   publish:
+    environment: release
     needs: assemble
     runs-on: ubuntu-24.04
     permissions:
@@ -69,7 +66,6 @@ jobs:
           GH_TOKEN: ${{ github.token }}
         run: |
           sha256sum -c SHA256SUMS
-          test "$(gh api "repos/$GITHUB_REPOSITORY" --jq .private)" = true
           test "$(gh api "repos/$GITHUB_REPOSITORY/commits/$GITHUB_REF_NAME" --jq .sha)" = "$GITHUB_SHA"
           flags=()
           if [[ "$GITHUB_REF_NAME" == *-* ]]; then flags+=(--prerelease --latest=false); fi
