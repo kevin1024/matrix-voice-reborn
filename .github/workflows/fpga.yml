@@ -11,6 +11,10 @@ on:
         type: boolean
         default: true
         required: true
+      cache_only:
+        description: Seed or verify the encrypted cache without installing ISE (turn preflight off)
+        type: boolean
+        default: false
       accepted:
         description: I have accepted the ISE 14.7 and third-party terms and authorize this WebPACK installation
         type: boolean
@@ -23,6 +27,8 @@ jobs:
     if: github.event.repository.private && github.ref == 'refs/heads/main' && github.sha == inputs.reviewed_sha && (inputs.preflight || inputs.accepted)
     runs-on: ubuntu-24.04
     timeout-minutes: 90
+    env:
+      INSTALLER_ID: ise-linux-14.7-cee0b046c1bbcfaf-gpg-v1
     steps:
       - uses: actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803
         with:
@@ -33,25 +39,45 @@ jobs:
           # Reclaim unused preinstalled SDK space on this hosted VM only.
           sudo rm -rf /usr/local/lib/android /usr/share/dotnet /opt/ghc /usr/local/.ghcup /opt/hostedtoolcache/CodeQL
           df -h "$RUNNER_TEMP"
-          docker build -f ci/ise.Dockerfile -t ise-deps ci
+          if [[ "${{ inputs.cache_only }}" != true ]]; then
+            docker build -f ci/ise.Dockerfile -t ise-deps ci
+          fi
           test "$(df -BG --output=avail "$RUNNER_TEMP" | tail -1 | tr -dc 0-9)" -ge 28
+      - name: Restore encrypted installer only
+        id: installer
+        if: inputs.preflight == false
+        uses: actions/cache/restore@caa296126883cff596d87d8935842f9db880ef25
+        with:
+          path: ${{ runner.temp }}/ise.tar.gpg
+          key: ${{ env.INSTALLER_ID }}
       - name: Fetch and authenticate the ISE 14.7 installer
         if: inputs.preflight == false
         env:
           TRANSFER_LINKS: ${{ secrets.ISE_TRANSFER_LINKS }}
-          TRANSFER_KEY: ${{ secrets.ISE_TRANSFER_KEY }}
+          CACHE_KEY: ${{ secrets.ISE_CACHE_KEY }}
+          CACHE_HIT: ${{ steps.installer.outputs.cache-hit }}
           AMD_URL: ${{ secrets.ISE_AMD_URL }}
         run: ci/fetch-ise
+      - name: Save verified ciphertext only
+        if: inputs.preflight == false && steps.installer.outputs.cache-hit != 'true'
+        uses: actions/cache/save@caa296126883cff596d87d8935842f9db880ef25
+        with:
+          path: ${{ runner.temp }}/ise.tar.gpg
+          key: ${{ env.INSTALLER_ID }}
       - name: Install WebPACK on ephemeral disk
-        if: inputs.preflight == false
+        if: inputs.preflight == false && inputs.cache_only == false
         run: |
+          rm "$RUNNER_TEMP/ise.tar.gpg"
+          mkdir "$RUNNER_TEMP/installer"
+          tar xf "$RUNNER_TEMP/ise.tar" --strip-components=1 -C "$RUNNER_TEMP/installer"
+          rm "$RUNNER_TEMP/ise.tar"
           mkdir -p "$RUNNER_TEMP"/{Xilinx,ise-home/.Xilinx}
           docker run --rm --network none -e TERM=xterm -v "$RUNNER_TEMP/installer:/work" \
             -v "$RUNNER_TEMP/Xilinx:/opt/Xilinx" -v "$RUNNER_TEMP/ise-home:/root" \
             -v "$PWD/ci:/scripts:ro" -w /work ise-deps python3 /scripts/install-ise.py
           sudo rm -rf "$RUNNER_TEMP/installer"
       - name: Build and check both startup modes
-        if: inputs.preflight == false
+        if: inputs.preflight == false && inputs.cache_only == false
         env:
           WEBPACK: ${{ secrets.ISE_WEBPACK_LICENSE }}
         run: |
@@ -65,8 +91,8 @@ jobs:
           }
       - name: Remove temporary installation and license
         if: always()
-        run: sudo rm -rf "$RUNNER_TEMP"/{Xilinx,ise-home,installer,ise.tar,ise-part}
-      - if: inputs.preflight == false
+        run: sudo rm -rf "$RUNNER_TEMP"/{Xilinx,ise-home,installer,ise.tar,ise-part,ise.tar.gpg,ise-gpg}
+      - if: inputs.preflight == false && inputs.cache_only == false
         uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9
         with:
           name: fpga-bench-${{ github.sha }}

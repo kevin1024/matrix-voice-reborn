@@ -32,8 +32,18 @@ The [FPGA workflow](../.github/workflows/fpga.yml) runs manually on a disposable
 
 1. Select **Actions → Private FPGA bitstreams → Run workflow** on main and supply the full commit SHA. Keep preflight enabled to test disk space and build the Debian dependency container without accessing secrets.
 2. For a full build, confirm your rights to install WebPACK on the hosted VM under the [ISE 14.7 terms](https://download.amd.com/docnav/documents/eula/end-user-license-agreement_14.7.pdf) and the bundled third-party terms. Store the applicable license file verbatim in the Actions secret `ISE_WEBPACK_LICENSE`.
-3. Obtain a fresh signed **Full Installer for Linux** link from the [AMD download page](https://www.amd.com/en/support/downloads/adaptive-socs-and-fpgas/legacy-ise/v2012_4---14_7.html). Set `ISE_AMD_URL` as an Actions secret. Never enter the URL in a workflow input. The link expires.
-4. Dispatch the reviewed SHA again with preflight off and acceptance confirmed. Delete the URL secret after the run. The workflow checks the Linux archive digest before extraction, installs WebPACK in a network-isolated container and removes the temporary installation and license. It uploads only the project package. No vendor toolchain is cached.
+3. Keep a separate, stable high-entropy passphrase in the Actions secret `ISE_CACHE_KEY`. Generate it once for a new setup with `openssl rand -hex 32 | gh secret set ISE_CACHE_KEY`. Rotating it makes the old cache unreadable.
+4. Dispatch the reviewed SHA with preflight off and acceptance confirmed. Enable `cache_only` to seed or verify the installer without installing WebPACK or building bitstreams. Leave it off for a full build.
+
+### Encrypted installer cache
+
+Only the GnuPG AES-256 ciphertext of the Linux installer enters the [Actions cache](https://docs.github.com/en/actions/reference/workflows-and-actions/dependency-caching). The manual workflow on private main checks the decrypted tar against the pinned SHA-256 before saving or extracting it. The passphrase, license, extracted files and installation stay out of the cache. Temporary runner files are removed after the job.
+
+- **Cache hit** — no download link or transfer is needed. The job verifies the installer again and performs a fresh installation for a full build.
+- **Cache miss** — obtain a fresh signed **Full Installer for Linux** URL from [AMD](https://www.amd.com/en/support/downloads/adaptive-socs-and-fpgas/legacy-ise/v2012_4---14_7.html). Set `ISE_AMD_URL` as an Actions secret and remove it after the run. An authorized one-time encrypted transfer can instead supply `ISE_TRANSFER_LINKS` as base64-encoded newline-terminated signed part URLs in order. Remove temporary links and storage after verifying the cache. Never enter sensitive URLs or keys in workflow inputs.
+- **Verification failure** — stop and check the key and archive. Delete a bad entry from Actions → Caches before reseeding. Never bypass the digest check.
+
+The encrypted archive occupies about 6.1 GiB. GitHub can evict it under storage pressure or after seven days without access. Check `gh cache list` for the current entry. Before making the repo public, remove the installer cache, private artifacts and ISE secrets. Only retain the encrypted installer where your license permits.
 
 The job removes unused Android, .NET, Haskell and CodeQL SDKs on its disposable VM. It stops if insufficient space remains. See [GitHub runner specifications](https://docs.github.com/en/actions/reference/runners/github-hosted-runners).
 
