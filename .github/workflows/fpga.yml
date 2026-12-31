@@ -3,23 +3,66 @@ on:
   workflow_dispatch:
     inputs:
       reviewed_sha:
-        description: Full reviewed main commit SHA, also used in the runner label
+        description: Full reviewed main commit SHA
         type: string
+        required: true
+      preflight:
+        description: Check disk space and build the dependency container only
+        type: boolean
+        default: true
+        required: true
+      accepted:
+        description: I have accepted the ISE 14.7 and third-party terms and authorize this WebPACK installation
+        type: boolean
+        default: false
         required: true
 permissions:
   contents: read
 jobs:
   bitgen:
-    if: github.event.repository.private && github.ref == 'refs/heads/main' && github.sha == inputs.reviewed_sha
-    runs-on: [self-hosted, linux, 'ise147-${{ github.sha }}']
+    if: github.event.repository.private && github.ref == 'refs/heads/main' && github.sha == inputs.reviewed_sha && (inputs.preflight || inputs.accepted)
+    runs-on: ubuntu-24.04
     timeout-minutes: 90
     steps:
       - uses: actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803
         with:
           persist-credentials: false
           ref: ${{ github.sha }}
-      - run: ci/binaries fpga
-      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9
+      - name: Prepare disposable GitHub VM
+        run: |
+          # Reclaim unused preinstalled SDK space on this hosted VM only.
+          sudo rm -rf /usr/local/lib/android /usr/share/dotnet /opt/ghc /usr/local/.ghcup /opt/hostedtoolcache/CodeQL
+          df -h "$RUNNER_TEMP"
+          docker build -f ci/ise.Dockerfile -t ise-deps ci
+          test "$(df -BG --output=avail "$RUNNER_TEMP" | tail -1 | tr -dc 0-9)" -ge 28
+      - name: Fetch verified ISE 14.7 Linux installer from AMD
+        if: inputs.preflight == false
+        env:
+          AMD_URL: ${{ secrets.ISE_AMD_URL }}
+        run: ci/fetch-ise
+      - name: Install WebPACK on ephemeral disk
+        if: inputs.preflight == false
+        run: |
+          mkdir -p "$RUNNER_TEMP"/{Xilinx,ise-home/.Xilinx}
+          docker run --rm --network none -v "$RUNNER_TEMP/installer:/work" \
+            -v "$RUNNER_TEMP/Xilinx:/opt/Xilinx" -v "$RUNNER_TEMP/ise-home:/root" \
+            -v "$PWD/ci:/scripts:ro" -w /work ise-deps python3 /scripts/install-ise.py
+          sudo rm -rf "$RUNNER_TEMP/installer"
+      - name: Build and check both startup modes
+        if: inputs.preflight == false
+        env:
+          WEBPACK: ${{ secrets.ISE_WEBPACK_LICENSE }}
+        run: |
+          umask 077
+          test -n "$WEBPACK"
+          printf '%s\n' "$WEBPACK" > "$RUNNER_TEMP/ise-home/.Xilinx/WebPACK.lic"
+          unset WEBPACK
+          ISE_RUN="$PWD/ci/run-ise" ci/binaries fpga
+      - name: Remove temporary installation and license
+        if: always()
+        run: sudo rm -rf "$RUNNER_TEMP"/{Xilinx,ise-home,installer,ise.tar}
+      - if: inputs.preflight == false
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9
         with:
           name: fpga-bench-${{ github.sha }}
           path: build/fpga.tar.gz

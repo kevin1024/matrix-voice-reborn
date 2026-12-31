@@ -1,0 +1,15 @@
+#!/usr/bin/env bash
+set -euo pipefail
+umask 077
+cd "${RUNNER_TEMP:?}"
+case "${AMD_URL:?Set the ISE_AMD_URL Actions secret}" in
+    https://amd-ax-dl.entitlenow.com/*/Xilinx_ISE_DS_Lin_14.7_1015_1.tar\?*) ;;
+    *) echo 'Expected a fresh AMD Linux 14.7 download link' >&2; exit 1 ;;
+esac
+curl --fail --silent --show-error --retry 3 --proto '=https' --max-time 2400 \
+  --output ise.tar "$AMD_URL"
+unset AMD_URL
+echo 'cee0b046c1bbcfafcae59a96c7596c55c5477628c39bafefff8992cb8d33adaa  ise.tar' | sha256sum -c -
+mkdir installer
+tar xf ise.tar --strip-components=1 -C installer
+rm ise.tar

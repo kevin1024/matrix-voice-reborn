@@ -1,6 +1,6 @@
 # Private bench packages
 
-[Private binaries](../.github/workflows/binaries.yml) runs on relevant pushes to main and via **Actions → Private binaries → Run workflow** on main. Both jobs use GitHub-hosted Ubuntu 24.04. The workflows require a private repository, read-only source access and no device credentials. They do not publish releases or program devices.
+[Private binaries](../.github/workflows/binaries.yml) runs on relevant pushes to main and via **Actions → Private binaries → Run workflow** on main. Both jobs use GitHub-hosted Ubuntu 24.04. The workflows require a private repository and read-only source access. Neither board credentials nor access to a device are needed. They do not publish releases or program devices.
 
 | Archive | Contents | Validation |
 | --- | --- | --- |
@@ -28,12 +28,15 @@ The prebuilt Pi helpers replace the native compilation step only. Read the [Pi g
 
 ## FPGA builds
 
-The [FPGA workflow](../.github/workflows/fpga.yml) is manual and separate from hosted CI. It requires a trusted Linux runner with an authorized ISE 14.7 environment. There is no runner registration in this repository. The workflow never downloads or caches the installer or a license.
+The [FPGA workflow](../.github/workflows/fpga.yml) runs manually on a disposable GitHub-hosted x64 Ubuntu VM. It requires no self-hosted runner. Review the main commit, including all workflow and build files, before running it. Restrict write access. Anyone who can modify workflows could attempt to extract repository secrets.
 
-For a local build in a clean checkout, source the licensed settings64.sh in Bash and run `ci/binaries fpga`. Alternatively set `ISE_RUN` to an absolute path to a trusted wrapper accepting `bash -ec SCRIPT` from the prepared build directory. A container wrapper must expose that directory as its working directory. Run once per fresh checkout. Existing package directories stop the build to prevent mixing results.
+1. Select **Actions → Private FPGA bitstreams → Run workflow** on main and supply the full commit SHA. Keep preflight enabled to test disk space and build the Debian dependency container without accessing secrets.
+2. For a full build, confirm your rights to install WebPACK on the hosted VM under the [ISE 14.7 terms](https://download.amd.com/docnav/documents/eula/end-user-license-agreement_14.7.pdf) and the bundled third-party terms. Store the applicable license file verbatim in the Actions secret `ISE_WEBPACK_LICENSE`.
+3. Obtain a fresh signed **Full Installer for Linux** link from the [AMD download page](https://www.amd.com/en/support/downloads/adaptive-socs-and-fpgas/legacy-ise/v2012_4---14_7.html). Set `ISE_AMD_URL` as an Actions secret. Never enter the URL in a workflow input. The link expires.
+4. Dispatch the reviewed SHA again with preflight off and acceptance confirmed. Delete the URL secret after the run. The workflow checks the Linux archive digest before extraction, installs WebPACK in a network-isolated container and removes the temporary installation and license. It uploads only the project package. No vendor toolchain is cached.
 
-For Actions, review the full main commit and workflow first. Use an isolated, single-job runner with the default self-hosted and Linux labels plus `ise147-<full-commit-sha>`. Supply that exact SHA as the reviewed_sha input when dispatching on main. The job checks the ref and commit before scheduling. Labels route jobs and provide no security isolation. Restrict repository write access and runner access, remove the runner after the job and never attach it to a public repository.
+The job removes unused Android, .NET, Haskell and CodeQL SDKs on its disposable VM. It stops if insufficient space remains. See [GitHub runner specifications](https://docs.github.com/en/actions/reference/runners/github-hosted-runners).
+
+For a local build in a clean checkout, source the licensed settings64.sh in Bash and run `ci/binaries fpga`. Alternatively set `ISE_RUN` to an absolute path to a trusted wrapper accepting `bash -ec SCRIPT` from the prepared build directory. A container wrapper must expose that directory as its working directory. Use a fresh checkout to prevent mixing results.
 
 The build targets XC6SLX9-2FTG256, uses placement cost table 3, checks the 6.667 ns fabric constraint and requires zero reported timing errors. It emits JtagClk for SRAM and CClk for flash. The packaged programmer's approved flash digest must match before upload. A different placement may fail this check even when timing passes. Never substitute the SRAM file for flash. Review the [hardware limitations](validation.md), including the RAM initialization warning. A successful build does not qualify a new board.
-
-A hosted FPGA build would need a permitted way to provision ISE on each VM and sufficient disk space. Check the [ISE 14.7 terms](https://download.amd.com/docnav/documents/eula/end-user-license-agreement_14.7.pdf) and [runner specifications](https://docs.github.com/en/actions/reference/runners/github-hosted-runners) before changing this design.

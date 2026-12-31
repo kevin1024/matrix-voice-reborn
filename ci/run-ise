@@ -1,0 +1,7 @@
+#!/usr/bin/env bash
+set -eu
+exec docker run --rm --network none \
+  -v "$RUNNER_TEMP/Xilinx:/opt/Xilinx" -v "$RUNNER_TEMP/ise-home:/root" \
+  -v "$PWD:/work" -w /work ise-deps bash -c '
+    source /opt/Xilinx/14.7/ISE_DS/settings64.sh /opt/Xilinx/14.7/ISE_DS || exit 1
+    exec "$@"' bash "$@"
