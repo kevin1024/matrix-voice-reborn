@@ -21,3 +21,15 @@ secrets*.yml
 *.vcd
 *.ncd
 **/manifest.json
+*.p12
+*.pfx
+*.flac
+*.m4a
+*.raw
+*.dump
+*.pcap*
+*.mcs
+*.svf
+*.jic
+*.zip
+.gitleaks-report*

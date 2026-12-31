@@ -1,3 +1,4 @@
+// Modified by MATRIX Voice Reborn, 2026-12-31. See NOTICE.md for changes.
 #pragma once
 #include <valarray>
 

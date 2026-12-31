@@ -12,7 +12,7 @@ capability words described below.
 ## Reproduce offline
 
 Run from the repository root. The included source snapshots are sufficient.
-The HDL source baseline is matrix-io/matrix-voice-fpga d9091b1, GPL-3.0-or-later.
+The HDL source baseline is matrix-io/matrix-voice-fpga d9091b1. See the [license map](../NOTICE.md) for per-file exceptions.
 Keep its license and notices when distributing combined sources.
 
 - `full/prepare` prints the path of a fresh build directory containing the

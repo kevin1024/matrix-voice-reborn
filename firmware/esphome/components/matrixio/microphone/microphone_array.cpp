@@ -1,3 +1,4 @@
+// Modified by MATRIX Voice Reborn, 2026-12-31. See NOTICE.md for changes.
 #include "microphone_array.h"
 #include "../microphone_fir.h"
 
