@@ -2,12 +2,34 @@
 set -euo pipefail
 umask 077
 cd "${RUNNER_TEMP:?}"
-case "${AMD_URL:?Set the ISE_AMD_URL Actions secret}" in
-    https://amd-ax-dl.entitlenow.com/*/Xilinx_ISE_DS_Lin_14.7_1015_1.tar\?*) ;;
-    *) echo 'Expected a fresh AMD Linux 14.7 download link' >&2; exit 1 ;;
-esac
-curl --fail --silent --show-error --retry 3 --proto '=https' --max-time 2400 \
-  --output ise.tar "$AMD_URL"
+if [[ -n ${TRANSFER_LINKS:-} ]]; then
+    test -n "${TRANSFER_KEY:-}"
+    links=$TRANSFER_LINKS
+    unset TRANSFER_LINKS
+    # Only the decryption process needs the passphrase.
+    export -n TRANSFER_KEY
+    fetch_parts() {
+        local url
+        while IFS= read -r url; do
+            [[ $url == https://release-assets.githubusercontent.com/* ]] || return 1
+            curl --fail --silent --retry 3 --proto '=https' --max-time 300 \
+              --output ise-part "$url" || return 1
+            cat ise-part || return 1
+        done
+    }
+    printf '%s' "$links" | base64 -d | fetch_parts | \
+      openssl enc -d -aes-256-cbc -pbkdf2 -iter 200000 -pass fd:3 \
+        3<<<"$TRANSFER_KEY" > ise.tar
+    rm -f ise-part
+    unset links TRANSFER_KEY
+else
+    case "${AMD_URL:?Set the ISE_AMD_URL Actions secret}" in
+        https://amd-ax-dl.entitlenow.com/*/Xilinx_ISE_DS_Lin_14.7_1015_1.tar\?*) ;;
+        *) echo 'Expected a fresh AMD Linux 14.7 download link' >&2; exit 1 ;;
+    esac
+    curl --fail --silent --show-error --retry 3 --proto '=https' --max-time 2400 \
+      --output ise.tar "$AMD_URL"
+fi
 unset AMD_URL
 echo 'cee0b046c1bbcfafcae59a96c7596c55c5477628c39bafefff8992cb8d33adaa  ise.tar' | sha256sum -c -
 mkdir installer

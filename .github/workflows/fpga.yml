@@ -35,9 +35,11 @@ jobs:
           df -h "$RUNNER_TEMP"
           docker build -f ci/ise.Dockerfile -t ise-deps ci
           test "$(df -BG --output=avail "$RUNNER_TEMP" | tail -1 | tr -dc 0-9)" -ge 28
-      - name: Fetch verified ISE 14.7 Linux installer from AMD
+      - name: Fetch and authenticate the ISE 14.7 installer
         if: inputs.preflight == false
         env:
+          TRANSFER_LINKS: ${{ secrets.ISE_TRANSFER_LINKS }}
+          TRANSFER_KEY: ${{ secrets.ISE_TRANSFER_KEY }}
           AMD_URL: ${{ secrets.ISE_AMD_URL }}
         run: ci/fetch-ise
       - name: Install WebPACK on ephemeral disk
@@ -57,10 +59,13 @@ jobs:
           test -n "$WEBPACK"
           printf '%s\n' "$WEBPACK" > "$RUNNER_TEMP/ise-home/.Xilinx/WebPACK.lic"
           unset WEBPACK
-          ISE_RUN="$PWD/ci/run-ise" ci/binaries fpga
+          ISE_RUN="$PWD/ci/run-ise" ci/binaries fpga || {
+            grep -E '^(ERROR:|Timing errors:|\| TS_dcm_clkfx )' build/voice.*/{flow.log,timing.twr} 2>/dev/null | cut -c1-180 | tail -15 || true
+            exit 1
+          }
       - name: Remove temporary installation and license
         if: always()
-        run: sudo rm -rf "$RUNNER_TEMP"/{Xilinx,ise-home,installer,ise.tar}
+        run: sudo rm -rf "$RUNNER_TEMP"/{Xilinx,ise-home,installer,ise.tar,ise-part}
       - if: inputs.preflight == false
         uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9
         with:
