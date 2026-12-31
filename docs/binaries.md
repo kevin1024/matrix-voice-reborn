@@ -50,3 +50,15 @@ The job removes unused Android, .NET, Haskell and CodeQL SDKs on its disposable 
 For a local build in a clean checkout, source the licensed settings64.sh in Bash and run `ci/binaries fpga`. Alternatively set `ISE_RUN` to an absolute path to a trusted wrapper accepting `bash -ec SCRIPT` from the prepared build directory. A container wrapper must expose that directory as its working directory. Use a fresh checkout to prevent mixing results.
 
 The build targets XC6SLX9-2FTG256, uses placement cost table 3, checks the 6.667 ns fabric constraint and requires zero reported timing errors. It emits JtagClk for SRAM and CClk for flash. The packaged programmer's approved flash digest must match before upload. A different placement may fail this check even when timing passes. Never substitute the SRAM file for flash. Review the [hardware limitations](validation.md), including the RAM initialization warning. A successful build does not qualify a new board.
+
+## Version tags
+
+The [release workflow](../.github/workflows/release.yml) runs only for new version tags pushed to this private repository. Push a tag on a reviewed main commit only if authorized to run the licensed WebPACK installation. Tag creation authorizes the same installer agreement confirmation as the manual build. Restrict tag creation to trusted maintainers.
+
+- `v0.1.0-alpha`, `v0.1.0-beta.2` and `v0.1.0-rc.1` produce prereleases.
+- `v0.1.0` produces a stable release. Use this form only when ready.
+- From a clean, updated main checkout, use `git tag -a v0.1.0-alpha.2 -m "Second alpha"` and `git push origin v0.1.0-alpha.2` with a new version.
+
+The job runs simulations, rebuilds the Pi package and both FPGA images on GitHub-hosted runners, checks the package commits and checksums, and verifies the approved flash payload. Only the final publish job has write permission. It attaches the two BIT files, Pi archive, installation guide, timing summary and SHA256SUMS. ESP32 test binaries are excluded.
+
+If the ISE cache has expired, seed it using the manual workflow before tagging. For a failed build, resolve missing inputs and rerun the failed jobs. Never move a published tag. Review partial drafts before retrying publication. Releases persist after Actions artifacts expire. Review all releases and private assets before switching visibility.

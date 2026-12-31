@@ -1,5 +1,28 @@
 name: Private FPGA bitstreams
 on:
+  workflow_call:
+    inputs:
+      preflight:
+        type: boolean
+        default: false
+      cache_only:
+        type: boolean
+        default: false
+      reviewed_sha:
+        type: string
+        required: true
+      accepted:
+        type: boolean
+        required: true
+    secrets:
+      ISE_CACHE_KEY:
+        required: true
+      ISE_WEBPACK_LICENSE:
+        required: true
+      ISE_AMD_URL:
+        required: false
+      ISE_TRANSFER_LINKS:
+        required: false
   workflow_dispatch:
     inputs:
       reviewed_sha:
@@ -24,7 +47,7 @@ permissions:
   contents: read
 jobs:
   bitgen:
-    if: github.event.repository.private && github.ref == 'refs/heads/main' && github.sha == inputs.reviewed_sha && (inputs.preflight || inputs.accepted)
+    if: github.event.repository.private && (github.ref == 'refs/heads/main' || (github.event_name == 'push' && startsWith(github.ref, 'refs/tags/v'))) && github.sha == inputs.reviewed_sha && (inputs.preflight || inputs.accepted)
     runs-on: ubuntu-24.04
     timeout-minutes: 90
     env:

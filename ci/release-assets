@@ -1,0 +1,25 @@
+#!/usr/bin/env bash
+set -euo pipefail
+mkdir release
+for target in fpga pi; do
+    tar xzf "packages/$target.tar.gz" -C packages
+    (cd "packages/package-$target"
+     test "$(cat COMMIT)" = "$(git rev-parse HEAD)"
+     sha256sum -c SHA256SUMS)
+done
+cp packages/package-fpga/{voice-flash.bit,voice-sram.bit,timing.txt} release/
+python3 programmer/voice.py inspect release/voice-flash.bit
+cp packages/pi.tar.gz release/matrix-voice-pi-arm64.tar.gz
+sed -e 's/Run `make programmer` on the Pi./For the prebuilt archive, extract it and work from package-pi. Skip make programmer./' \
+    -e 's/Run from the repository root in Bash./Run from package-pi in Bash./' \
+    -e "s|../docs/validation.md#physical-fpga-round-trip|https://github.com/$GITHUB_REPOSITORY/blob/$GITHUB_REF_NAME/docs/validation.md#physical-fpga-round-trip|" \
+    programmer/README.md > release/INSTALL.md
+cd release
+sha256sum INSTALL.md matrix-voice-pi-arm64.tar.gz voice-flash.bit voice-sram.bit timing.txt > SHA256SUMS
+cat > NOTES.md <<END
+Experimental MATRIX Voice ESP32 build from $GITHUB_SHA. Read **INSTALL.md** and verify the downloads with \`sha256sum -c SHA256SUMS\`. Keep a verified stock backup before writing.
+
+Use **voice-sram.bit** for volatile JTAG testing only and **voice-flash.bit** for persistent flash. See timing.txt for timing and design-rule counts. The ARM64 programmer targets a dedicated Pi 4B. The vendor bridge, stock dump and ESP32 firmware are excluded.
+
+[Bench results and limitations](https://github.com/$GITHUB_REPOSITORY/blob/$GITHUB_REF_NAME/docs/validation.md) · [ESPHome setup](https://github.com/$GITHUB_REPOSITORY/blob/$GITHUB_REF_NAME/firmware/README.md)
+END
